@@ -1,0 +1,1038 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PPD Admin</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    :root {
+      --bg: #0d1012;
+      --surface: #141a1c;
+      --surface-2: #1a2224;
+      --border: #1e2a2c;
+      --border-2: #263236;
+      --text: #c5d5d8;
+      --muted: #4d6e78;
+      --dim: #2d4450;
+      --green: #3cc97a;
+      --green-dim: #1a4530;
+      --red: #e05555;
+      --red-dim: #3d1818;
+      --amber: #e8a040;
+      --amber-dim: #3d2a10;
+      --white: #e8f0f2;
+      --font: 'Outfit', system-ui, sans-serif;
+    }
+
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-weight: 400;
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    /* ── HEADER ── */
+    .header {
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      position: sticky;
+      top: 0;
+      background: var(--bg);
+      z-index: 50;
+    }
+
+    .header-brand {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    .header-brand span { color: var(--green); }
+
+    .header-time {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+
+    /* ── STAT CARDS ── */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .stat-card {
+      padding: 1.5rem 2rem;
+      border-right: 1px solid var(--border);
+    }
+
+    .stat-card:last-child { border-right: none; }
+
+    .stat-label {
+      font-size: 0.65rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .stat-value {
+      font-size: 1.8rem;
+      font-weight: 300;
+      color: var(--white);
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .stat-value.green { color: var(--green); }
+    .stat-value.red { color: var(--red); }
+
+    /* ── TABS ── */
+    .tabs {
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      padding: 0 2rem;
+    }
+
+    .tab-btn {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      margin-bottom: -1px;
+      padding: 1rem 1.25rem;
+      text-transform: uppercase;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active { border-bottom-color: var(--green); color: var(--white); }
+
+    /* ── PANELS ── */
+    .panel { display: none; padding: 2rem; }
+    .panel.active { display: block; }
+
+    /* ── SECTION HEADERS ── */
+    .section-title {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ── OVERVIEW GRID ── */
+    .overview-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 1.5rem;
+    }
+
+    .card-title {
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+
+    /* ── TABLES ── */
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead th {
+      font-size: 0.6rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.82rem;
+      color: var(--text);
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: var(--surface-2); }
+
+    td.num { text-align: right; font-weight: 300; }
+    td.strong { color: var(--white); font-weight: 500; }
+
+    /* ── BADGES ── */
+    .badge {
+      display: inline-block;
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 2px;
+    }
+
+    .badge-ok { background: var(--green-dim); color: var(--green); }
+    .badge-low { background: var(--amber-dim); color: var(--amber); }
+    .badge-out { background: var(--red-dim); color: var(--red); }
+    .badge-sale { background: #1a2d3a; color: #5ab8d8; }
+    .badge-restock { background: var(--green-dim); color: var(--green); }
+
+    /* ── BUTTONS ── */
+    .btn {
+      background: none;
+      border: 1px solid var(--border-2);
+      color: var(--text);
+      cursor: pointer;
+      font-family: var(--font);
+      font-size: 0.7rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      padding: 6px 14px;
+      text-transform: uppercase;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+
+    .btn:hover { background: var(--surface-2); border-color: var(--muted); color: var(--white); }
+
+    .btn-green {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    .btn-green:hover { background: var(--green); color: #000; }
+
+    .btn-red { border-color: var(--red); color: var(--red); }
+    .btn-red:hover { background: var(--red-dim); }
+
+    .btn-sm { padding: 3px 9px; font-size: 0.62rem; }
+
+    /* ── FORM ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group { display: flex; flex-direction: column; gap: 0.4rem; }
+
+    .form-group label {
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      color: var(--white);
+      font-family: var(--font);
+      font-size: 0.82rem;
+      padding: 8px 10px;
+      transition: border-color 0.15s;
+      width: 100%;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus {
+      border-color: var(--green);
+      outline: none;
+    }
+
+    .form-group select option { background: #1a2224; }
+
+    .inline-edit {
+      background: none;
+      border: none;
+      border-bottom: 1px solid var(--border-2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+      padding: 2px 4px;
+      width: 70px;
+      text-align: right;
+    }
+
+    .inline-edit:focus { border-bottom-color: var(--green); outline: none; color: var(--white); }
+
+    /* ── MODAL ── */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.open { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border-2);
+      padding: 2rem;
+      width: 480px;
+      max-width: 95vw;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1.5rem;
+    }
+
+    .modal-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--white);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 1.2rem;
+      line-height: 1;
+      padding: 0;
+    }
+
+    .modal-close:hover { color: var(--white); }
+
+    /* ── CHART ── */
+    .chart-wrap {
+      position: relative;
+      height: 220px;
+    }
+
+    /* ── EMPTY STATE ── */
+    .empty {
+      padding: 3rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border-2);
+      color: var(--white);
+      font-size: 0.78rem;
+      padding: 0.75rem 1.25rem;
+      z-index: 300;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: opacity 0.2s, transform 0.2s;
+      pointer-events: none;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 900px) {
+      .stats-bar { grid-template-columns: 1fr 1fr; }
+      .stat-card:nth-child(2) { border-right: none; }
+      .overview-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-brand">Pro Peptides <span>Direct</span> / Admin</div>
+    <div class="header-time" id="clock"></div>
+  </div>
+
+  <!-- STAT CARDS -->
+  <div class="stats-bar">
+    <div class="stat-card">
+      <div class="stat-label">Total Revenue</div>
+      <div class="stat-value green" id="stat-revenue">$0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Total Cost</div>
+      <div class="stat-value" id="stat-cost">$0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Net P&amp;L</div>
+      <div class="stat-value" id="stat-pl">$0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Units in Stock</div>
+      <div class="stat-value" id="stat-units">0</div>
+    </div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('overview')">Overview</button>
+    <button class="tab-btn" onclick="switchTab('inventory')">Inventory</button>
+    <button class="tab-btn" onclick="switchTab('sales')">Log Sale</button>
+    <button class="tab-btn" onclick="switchTab('reports')">Reports</button>
+  </div>
+
+  <!-- OVERVIEW PANEL -->
+  <div class="panel active" id="panel-overview">
+    <div class="overview-grid">
+      <div class="card">
+        <div class="card-title">Daily Revenue — Last 30 Days</div>
+        <div class="chart-wrap">
+          <canvas id="chart-daily"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Recent Transactions</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Product</th>
+                <th>Type</th>
+                <th>Qty</th>
+                <th style="text-align:right">Amount</th>
+              </tr>
+            </thead>
+            <tbody id="recent-tx-body">
+              <tr><td colspan="5" class="empty">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVENTORY PANEL -->
+  <div class="panel" id="panel-inventory">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Dose</th>
+            <th>Category</th>
+            <th style="text-align:right">Sale Price</th>
+            <th style="text-align:right">Cost Price</th>
+            <th style="text-align:right">In Stock</th>
+            <th style="text-align:right">Stock Value</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="inventory-body">
+          <tr><td colspan="9" class="empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- LOG SALE PANEL -->
+  <div class="panel" id="panel-sales">
+    <div class="card" style="max-width:700px; margin-bottom:2rem">
+      <div class="card-title">Log a Sale</div>
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: span 2">
+          <label>Product</label>
+          <select id="sale-product" onchange="onSaleProductChange()">
+            <option value="">Select product...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" id="sale-qty" min="1" value="1">
+        </div>
+        <div class="form-group">
+          <label>Sale Price (per unit)</label>
+          <input type="number" id="sale-price" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="sale-date">
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <input type="text" id="sale-notes" placeholder="Optional">
+        </div>
+      </div>
+      <button class="btn btn-green" onclick="logSale()">Log Sale</button>
+    </div>
+
+    <div class="section-title">Sales History</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Product</th>
+            <th>Dose</th>
+            <th style="text-align:right">Qty</th>
+            <th style="text-align:right">Unit Price</th>
+            <th style="text-align:right">Total</th>
+            <th>Notes</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="sales-history-body">
+          <tr><td colspan="8" class="empty">No sales yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- REPORTS PANEL -->
+  <div class="panel" id="panel-reports">
+    <div class="overview-grid" style="margin-bottom:2rem">
+      <div class="card">
+        <div class="card-title">Cumulative P&amp;L Over Time</div>
+        <div class="chart-wrap">
+          <canvas id="chart-pl"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Revenue by Category</div>
+        <div class="chart-wrap">
+          <canvas id="chart-category"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-title">Product Summary</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Dose</th>
+            <th>Category</th>
+            <th style="text-align:right">Units Sold</th>
+            <th style="text-align:right">Revenue</th>
+            <th style="text-align:right">In Stock</th>
+            <th style="text-align:right">Stock Value</th>
+          </tr>
+        </thead>
+        <tbody id="summary-body">
+          <tr><td colspan="7" class="empty">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ADD STOCK MODAL -->
+  <div class="modal-overlay" id="modal-stock">
+    <div class="modal">
+      <div class="modal-header">
+        <div class="modal-title">Add Stock</div>
+        <button class="modal-close" onclick="closeModal()">x</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-group" style="grid-column: span 2">
+          <label>Product</label>
+          <input type="text" id="stock-product-name" disabled>
+          <input type="hidden" id="stock-product-id">
+        </div>
+        <div class="form-group">
+          <label>Quantity</label>
+          <input type="number" id="stock-qty" min="1" value="1">
+        </div>
+        <div class="form-group">
+          <label>Cost per Unit ($)</label>
+          <input type="number" id="stock-cost" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" id="stock-date">
+        </div>
+        <div class="form-group">
+          <label>Notes</label>
+          <input type="text" id="stock-notes" placeholder="Optional">
+        </div>
+      </div>
+      <div style="display:flex; gap:0.75rem">
+        <button class="btn btn-green" onclick="submitAddStock()">Add Stock</button>
+        <button class="btn" onclick="closeModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div class="toast" id="toast"></div>
+
+  <script>
+  (function() {
+    const SUPABASE_URL = 'https://khgxuruuedphulsimrzn.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtoZ3h1cnV1ZWRwaHVsc2ltcnpuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEyOTY3MDgsImV4cCI6MjA4Njg3MjcwOH0.TgagNeF4dKzZX_B1jsKsPb9007JwXouhcBVEoWmAuPc';
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let products = [];
+    let transactions = [];
+    let chartDaily = null;
+    let chartPL = null;
+    let chartCat = null;
+
+    // ── CLOCK ──
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('clock').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'
+      });
+    }
+    updateClock();
+
+    // ── DATA ──
+    async function loadData() {
+      const [{ data: prods }, { data: txs }] = await Promise.all([
+        db.from('ppd_products').select('*').order('category').order('name'),
+        db.from('ppd_transactions').select('*').order('transaction_date', { ascending: false }).order('created_at', { ascending: false })
+      ]);
+      products = prods || [];
+      transactions = txs || [];
+      renderAll();
+    }
+
+    function getStock(productId) {
+      return transactions.reduce((sum, t) => {
+        if (t.product_id !== productId) return sum;
+        return t.type === 'restock' ? sum + t.quantity : sum - t.quantity;
+      }, 0);
+    }
+
+    function getTotalRevenue() {
+      return transactions.filter(t => t.type === 'sale')
+        .reduce((sum, t) => sum + (t.quantity * (t.unit_price || 0)), 0);
+    }
+
+    function getTotalCost() {
+      return transactions.filter(t => t.type === 'restock')
+        .reduce((sum, t) => sum + (t.quantity * (t.unit_price || 0)), 0);
+    }
+
+    function getProductById(id) {
+      return products.find(p => p.id === id);
+    }
+
+    function fmt(n) {
+      return '$' + Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // ── RENDER ALL ──
+    function renderAll() {
+      renderStats();
+      renderRecentTx();
+      renderInventory();
+      renderSalesHistory();
+      renderSummary();
+      renderCharts();
+      populateSaleDropdown();
+    }
+
+    // ── STATS ──
+    function renderStats() {
+      const rev = getTotalRevenue();
+      const cost = getTotalCost();
+      const pl = rev - cost;
+      const units = products.reduce((sum, p) => sum + Math.max(0, getStock(p.id)), 0);
+
+      document.getElementById('stat-revenue').textContent = fmt(rev);
+      document.getElementById('stat-cost').textContent = fmt(cost);
+
+      const plEl = document.getElementById('stat-pl');
+      plEl.textContent = (pl >= 0 ? '' : '-') + fmt(pl);
+      plEl.className = 'stat-value ' + (pl >= 0 ? 'green' : 'red');
+
+      document.getElementById('stat-units').textContent = units.toLocaleString();
+    }
+
+    // ── RECENT TRANSACTIONS ──
+    function renderRecentTx() {
+      const recent = [...transactions].slice(0, 10);
+      const tbody = document.getElementById('recent-tx-body');
+      if (!recent.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">No transactions yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = recent.map(t => {
+        const p = getProductById(t.product_id);
+        const amount = t.quantity * (t.unit_price || 0);
+        return `<tr>
+          <td>${t.transaction_date}</td>
+          <td class="strong">${p ? p.name : '—'} ${p ? p.dose : ''}</td>
+          <td><span class="badge badge-${t.type}">${t.type}</span></td>
+          <td>${t.quantity}</td>
+          <td class="num">${fmt(amount)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ── INVENTORY ──
+    function renderInventory() {
+      const tbody = document.getElementById('inventory-body');
+      if (!products.length) {
+        tbody.innerHTML = '<tr><td colspan="9" class="empty">No products found. Run supabase-setup.sql first.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = products.map(p => {
+        const stock = getStock(p.id);
+        const statusClass = stock <= 0 ? 'out' : stock <= 3 ? 'low' : 'ok';
+        const statusLabel = stock <= 0 ? 'Out' : stock <= 3 ? 'Low' : 'OK';
+        const stockValue = stock * (p.cost_price || 0);
+        return `<tr>
+          <td class="strong">${p.name}</td>
+          <td>${p.dose}</td>
+          <td>${p.category}</td>
+          <td class="num">${fmt(p.sale_price)}</td>
+          <td class="num">
+            <input class="inline-edit" type="number" value="${p.cost_price || 0}" step="0.01"
+              onchange="updateCostPrice(${p.id}, this.value)"
+              title="Edit cost price">
+          </td>
+          <td class="num">${stock}</td>
+          <td class="num">${fmt(stockValue)}</td>
+          <td><span class="badge badge-${statusClass}">${statusLabel}</span></td>
+          <td><button class="btn btn-sm btn-green" onclick="openAddStock(${p.id})">+ Stock</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ── SALES HISTORY ──
+    function renderSalesHistory() {
+      const sales = transactions.filter(t => t.type === 'sale');
+      const tbody = document.getElementById('sales-history-body');
+      if (!sales.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="empty">No sales recorded yet.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = sales.map(t => {
+        const p = getProductById(t.product_id);
+        const total = t.quantity * (t.unit_price || 0);
+        return `<tr>
+          <td>${t.transaction_date}</td>
+          <td class="strong">${p ? p.name : '—'}</td>
+          <td>${p ? p.dose : '—'}</td>
+          <td class="num">${t.quantity}</td>
+          <td class="num">${fmt(t.unit_price || 0)}</td>
+          <td class="num">${fmt(total)}</td>
+          <td style="color:var(--muted);font-size:0.75rem">${t.notes || ''}</td>
+          <td><button class="btn btn-sm btn-red" onclick="deleteTransaction(${t.id})">Del</button></td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ── REPORTS SUMMARY ──
+    function renderSummary() {
+      const tbody = document.getElementById('summary-body');
+      if (!products.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">No data.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = products.map(p => {
+        const sales = transactions.filter(t => t.type === 'sale' && t.product_id === p.id);
+        const unitsSold = sales.reduce((s, t) => s + t.quantity, 0);
+        const revenue = sales.reduce((s, t) => s + t.quantity * (t.unit_price || 0), 0);
+        const stock = getStock(p.id);
+        const stockVal = Math.max(0, stock) * (p.cost_price || 0);
+        return `<tr>
+          <td class="strong">${p.name}</td>
+          <td>${p.dose}</td>
+          <td>${p.category}</td>
+          <td class="num">${unitsSold}</td>
+          <td class="num">${fmt(revenue)}</td>
+          <td class="num">${Math.max(0, stock)}</td>
+          <td class="num">${fmt(stockVal)}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ── CHARTS ──
+    const CHART_DEFAULTS = {
+      color: '#4d6e78',
+      borderColor: '#1e2a2c',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1a2224',
+          borderColor: '#1e2a2c',
+          borderWidth: 1,
+          titleColor: '#c5d5d8',
+          bodyColor: '#c5d5d8',
+          titleFont: { family: 'Outfit', size: 11 },
+          bodyFont: { family: 'Outfit', size: 11 }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1e2a2c' },
+          ticks: { color: '#4d6e78', font: { family: 'Outfit', size: 10 } }
+        },
+        y: {
+          grid: { color: '#1e2a2c' },
+          ticks: { color: '#4d6e78', font: { family: 'Outfit', size: 10 },
+            callback: v => '$' + v.toLocaleString() }
+        }
+      }
+    };
+
+    function renderCharts() {
+      renderDailyChart();
+      renderPLChart();
+      renderCategoryChart();
+    }
+
+    function renderDailyChart() {
+      const days = [];
+      const labels = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = d.toISOString().slice(0, 10);
+        days.push(key);
+        labels.push(d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+      }
+      const revenueByDay = {};
+      days.forEach(d => revenueByDay[d] = 0);
+      transactions.filter(t => t.type === 'sale' && days.includes(t.transaction_date))
+        .forEach(t => { revenueByDay[t.transaction_date] += t.quantity * (t.unit_price || 0); });
+
+      const data = days.map(d => revenueByDay[d]);
+      const ctx = document.getElementById('chart-daily').getContext('2d');
+      if (chartDaily) chartDaily.destroy();
+      chartDaily = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ data, backgroundColor: '#1a4530', borderColor: '#3cc97a', borderWidth: 1 }] },
+        options: { ...CHART_DEFAULTS, responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderPLChart() {
+      const sorted = [...transactions].sort((a, b) => a.transaction_date.localeCompare(b.transaction_date));
+      if (!sorted.length) return;
+      let running = 0;
+      const points = [];
+      const labels = [];
+      sorted.forEach(t => {
+        if (t.type === 'sale') running += t.quantity * (t.unit_price || 0);
+        if (t.type === 'restock') running -= t.quantity * (t.unit_price || 0);
+        if (!labels.includes(t.transaction_date)) {
+          labels.push(t.transaction_date);
+          points.push(running);
+        } else {
+          points[points.length - 1] = running;
+        }
+      });
+      const ctx = document.getElementById('chart-pl').getContext('2d');
+      if (chartPL) chartPL.destroy();
+      chartPL = new Chart(ctx, {
+        type: 'line',
+        data: { labels, datasets: [{ data: points, borderColor: '#3cc97a', borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#3cc97a', tension: 0.3 }] },
+        options: { ...CHART_DEFAULTS, responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function renderCategoryChart() {
+      const cats = {};
+      transactions.filter(t => t.type === 'sale').forEach(t => {
+        const p = getProductById(t.product_id);
+        if (!p) return;
+        cats[p.category] = (cats[p.category] || 0) + t.quantity * (t.unit_price || 0);
+      });
+      const labels = Object.keys(cats);
+      const data = Object.values(cats);
+      const colors = ['#3cc97a','#5ab8d8','#e8a040','#e05555','#a07be8','#e87ab0','#78e8c0'];
+      const ctx = document.getElementById('chart-category').getContext('2d');
+      if (chartCat) chartCat.destroy();
+      chartCat = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ data, backgroundColor: colors.slice(0, labels.length) }] },
+        options: {
+          ...CHART_DEFAULTS,
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            ...CHART_DEFAULTS.scales,
+            x: { ...CHART_DEFAULTS.scales.x, ticks: { ...CHART_DEFAULTS.scales.x.ticks, maxRotation: 30 } }
+          }
+        }
+      });
+    }
+
+    // ── SALE DROPDOWN ──
+    function populateSaleDropdown() {
+      const sel = document.getElementById('sale-product');
+      const current = sel.value;
+      sel.innerHTML = '<option value="">Select product...</option>' +
+        products.map(p => `<option value="${p.id}" data-price="${p.sale_price}">${p.name} ${p.dose}</option>`).join('');
+      if (current) sel.value = current;
+      // Set default date
+      document.getElementById('sale-date').value = new Date().toISOString().slice(0, 10);
+    }
+
+    // ── ACTIONS ──
+    window.switchTab = function(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', ['overview','inventory','sales','reports'][i] === tab);
+      });
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('panel-' + tab).classList.add('active');
+    };
+
+    window.onSaleProductChange = function() {
+      const sel = document.getElementById('sale-product');
+      const opt = sel.selectedOptions[0];
+      if (opt && opt.dataset.price) {
+        document.getElementById('sale-price').value = opt.dataset.price;
+      }
+    };
+
+    window.logSale = async function() {
+      const productId = parseInt(document.getElementById('sale-product').value);
+      const qty = parseInt(document.getElementById('sale-qty').value);
+      const price = parseFloat(document.getElementById('sale-price').value);
+      const date = document.getElementById('sale-date').value;
+      const notes = document.getElementById('sale-notes').value;
+
+      if (!productId || !qty || qty < 1) return toast('Select a product and quantity.');
+      if (isNaN(price)) return toast('Enter a valid price.');
+
+      const stock = getStock(productId);
+      if (stock < qty) return toast(`Only ${stock} units in stock.`);
+
+      const { error } = await db.from('ppd_transactions').insert({
+        product_id: productId, type: 'sale', quantity: qty,
+        unit_price: price, notes: notes || null, transaction_date: date
+      });
+
+      if (error) return toast('Error: ' + error.message);
+
+      document.getElementById('sale-qty').value = 1;
+      document.getElementById('sale-notes').value = '';
+      toast('Sale logged.');
+      await loadData();
+    };
+
+    window.openAddStock = function(productId) {
+      const p = getProductById(productId);
+      document.getElementById('stock-product-name').value = `${p.name} ${p.dose}`;
+      document.getElementById('stock-product-id').value = productId;
+      document.getElementById('stock-cost').value = p.cost_price || '';
+      document.getElementById('stock-qty').value = 1;
+      document.getElementById('stock-notes').value = '';
+      document.getElementById('stock-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('modal-stock').classList.add('open');
+    };
+
+    window.closeModal = function() {
+      document.getElementById('modal-stock').classList.remove('open');
+    };
+
+    window.submitAddStock = async function() {
+      const productId = parseInt(document.getElementById('stock-product-id').value);
+      const qty = parseInt(document.getElementById('stock-qty').value);
+      const cost = parseFloat(document.getElementById('stock-cost').value) || 0;
+      const date = document.getElementById('stock-date').value;
+      const notes = document.getElementById('stock-notes').value;
+
+      if (!qty || qty < 1) return toast('Enter a valid quantity.');
+
+      const { error } = await db.from('ppd_transactions').insert({
+        product_id: productId, type: 'restock', quantity: qty,
+        unit_price: cost, notes: notes || null, transaction_date: date
+      });
+
+      if (error) return toast('Error: ' + error.message);
+
+      // Update cost_price on product if provided
+      if (cost > 0) {
+        await db.from('ppd_products').update({ cost_price: cost }).eq('id', productId);
+      }
+
+      closeModal();
+      toast('Stock added.');
+      await loadData();
+    };
+
+    window.updateCostPrice = async function(productId, value) {
+      const cost = parseFloat(value) || 0;
+      await db.from('ppd_products').update({ cost_price: cost }).eq('id', productId);
+      await loadData();
+    };
+
+    window.deleteTransaction = async function(id) {
+      if (!confirm('Delete this transaction?')) return;
+      const { error } = await db.from('ppd_transactions').delete().eq('id', id);
+      if (error) return toast('Error: ' + error.message);
+      toast('Deleted.');
+      await loadData();
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    // Close modal on overlay click
+    document.getElementById('modal-stock').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+
+    // Init
+    loadData();
+  })();
+  </script>
+</body>
+</html>
